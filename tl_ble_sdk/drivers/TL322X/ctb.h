@@ -1,7 +1,7 @@
 /********************************************************************************************************
  * @file    ctb.h
  *
- * @brief   This is the header file for tl322x CTB (Capacitive Touch Button) driver
+ * @brief   This is the header file for tl322x
  *
  * @author  Driver Group
  * @date    2026
@@ -27,10 +27,7 @@
 #include "reg_include/register.h"
 #include <stdbool.h>
 
-/** @brief  Extract the bit position (0-indexed) from a val with a single bit set.
- *          Returns -1 if val is 0.
- */
-#define CTB_BIT_POSITION(val) (val ? __builtin_ctz(val) : -1)
+#define CTB_CHANNEL_MASK (0xFFFF)
 
 /**
  * @brief   Definition of CTB channel bits (bitmask).

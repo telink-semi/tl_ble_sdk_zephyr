@@ -1,4 +1,221 @@
 
+## V4.0.4.8_Patch_0002(PR)
+
+
+### Bug Fixes
+
+- **Drivers**
+  * **flash**
+    * (TL323X): Fixed incorrect enumeration values for TH25Q16U flash protection. (merge_requests/@2991)
+  * **rf**
+    * (TL323X): Fixed performance degradation caused by register misalignment when switching between Zigbee mode and other modes. (merge_requests/@3021)
+      * Detailed description: The registers configured for Zigbee mode differ in number and location from those configured for other modes. During mode switching, some registers are configured unexpectedly under specific modes, which in turn degrades performance.
+      * Fixing effect: Functionality and performance remain normal after mode switching.
+      * Update suggestion: Customers who use mode switching MUST update to this release.
+  * **trng**
+    * (TL752X): Fixed an issue where `trng_rand` failed to return random numbers when a high AHB clock was used. (merge_requests/@3039)
+      * Detailed description: The maximum TRNG clock frequency is 20 MHz. When the AHB clock exceeds 80 MHz (e.g., 96 MHz), the TRNG clock exceeds 20 MHz if `trng_clk_div` is set to `TRNG_SAMPLE_CLOCK_IS_INPUT_DIV_4`, causing the module to malfunction. The `trng_init` interface has therefore been modified to adapt to the AHB clock frequency.
+      * Fixing effect: The TRNG module operates normally with high AHB clock frequencies.
+      * Update suggestion: All customers MUST update to this release.
+
+- **BLE General Functions**
+    * **LL**
+        * Fixed rare crash risk during flash erase/write operations.
+        * Fixed auxiliary advertising timing error under multiple extended advertising scenarios.
+        * Fixed logic error in the custom channel function for extended advertising.
+    * **RTOS**
+        * Fixed probabilistic abnormality of PM module when RTOS is enabled.
+    * **OTA**
+        * Fixed parameter validation logic of the `blc_ota_setFirmwareSizeAndBootAddress` API for partial chips.
+
+- **2.4G general function**
+    * Fixed the communication failure between manual TX and RX in 2.4G mode (added mode-set timing margin).
+    * Fixed the compilation failure caused by the `TPLL_GenericHeader` variable-name conflict between the 2.4G demo and the driver code.
+
+
+### BREAKING CHANGES
+
+* **BLE general function** 
+	* For all chips, synchronized tl_platform_sdk V4.1.0
+
+
+### Features
+
+* N/A
+
+### CodeSize
+
+* TLSR921X
+
+| reference design                    | Flash bin size (kBytes)    | IRAM size (kBytes)           | DRAM size (kBytes)   |
+| :-------------                      | :-----------------------:  | :--------------------------: | :------------------: |
+| acl_central_demo                    | 104.12                     | 53.06                        | 0.63                 |
+| acl_connection_demo                 | 126.23                     | 64.29                        | 0.81                 |
+| acl_peripheral_demo                 | 108.83                     | 54.75                        | 0.77                 |
+
+* TLSR922X/TLSR952X
+
+| reference design                    | Flash bin size (kBytes)    | IRAM size (kBytes)           | DRAM size (kBytes)   |
+| :-------------                      | :-----------------------:  | :--------------------------: | :------------------: |
+| acl_central_demo                    | 105.48                     | 54.37                        | 0.70                 |
+| acl_connection_demo                 | 127.69                     | 65.64                        | 0.94                 |
+| acl_peripheral_demo                 | 111.72                     | 55.86                        | 0.87                 |
+| eslp_ap_demo                        | 284.21                     | 117.79                       | 29.54                |
+
+* TL721X
+
+| reference design                    | Flash bin size (kBytes)    | IRAM size (kBytes)           | DRAM size (kBytes)   |
+| :-------------                      | :-----------------------:  | :--------------------------: | :------------------: |
+| acl_central_demo                    | 113.99                     | 61.00                        | 0.41                 |
+| acl_connection_demo                 | 136.78                     | 72.53                        | 0.66                 |
+| acl_peripheral_demo                 | 119.77                     | 61.25                        | 0.64                 |
+| eslp_ap_demo                        | 268.51                     | 122.05                       | 21.58                |
+
+* TL321X
+
+| reference design                    | Flash bin size (kBytes)    | IRAM size (kBytes)           | DRAM size (kBytes)   |
+| :-------------                      | :-----------------------:  | :--------------------------: | :------------------: |
+| acl_central_demo                    | 116.97                     | 59.95                        | 0.39                 |
+| acl_connection_demo                 | 139.72                     | 71.49                        | 0.64                 |
+| acl_peripheral_demo                 | 122.66                     | 60.21                        | 0.61                 |
+| eslp_esl_demo                       | 197.77                     | 67.99                        | 2.65                 |
+
+* TL322X
+
+| reference design                    | Flash bin size (kBytes)    | IRAM size (kBytes)           | DRAM size (kBytes)   |
+| :-------------                      | :-----------------------:  | :--------------------------: | :------------------: |
+| acl_central_demo                    | 120.28                     | 64.58                        | 0.43                 |
+| acl_connection_demo                 | 143.60                     | 75.86                        | 0.68                 |
+| acl_peripheral_demo                 | 126.51                     | 64.58                        | 0.69                 |
+
+* TL323X
+
+| reference design                    | Flash bin size (kBytes)    | IRAM size (kBytes)           | DRAM size (kBytes)   |
+| :-------------                      | :-----------------------:  | :--------------------------: | :------------------: |
+| acl_central_demo                    | 117.75                     | 61.78                        | 0.40                 |
+| acl_connection_demo                 | 141.22                     | 73.81                        | 0.65                 |
+| acl_peripheral_demo                 | 124.03                     | 62.53                        | 0.66                 |
+| eslp_esl_demo                       | 199.71                     | 70.61                        | 2.66                 |
+
+* TL521X
+
+| reference design                    | Flash bin size (kBytes)    | IRAM size (kBytes)           | DRAM size (kBytes)   |
+| :-------------                      | :-----------------------:  | :--------------------------: | :------------------: |
+| acl_central_demo                    | 118.25                     | 62.49                        | 0.39                 |
+| acl_connection_demo                 | 142.37                     | 75.01                        | 0.64                 |
+| acl_peripheral_demo                 | 124.41                     | 63.24                        | 0.65                 |
+| ble_remote                          | 127.17                     | 63.64                        | 2.15                 |
+
+**Note:** The above IRAM usage includes the FIFO buffer required for the debug logging functionality. Disabling the `TLKAPI_DEBUG_ENABLE` macro can save approximately 4.76 KB of IRAM.
+
+
+
+### Bug Fixes
+
+- **Drivers**
+  * **flash**
+    * (TL323X):修复TH25Q16U flash保护枚举值错误问题。
+  * **rf**
+    * (TL323X)：解决了 zigbee 和其他模式切换时寄存器未对齐对性能造成影响的问题。
+      * 详细描述： zigbee 和其他模式配置的寄存器数量和位置不一致，导致在模式切换的过程部分寄存器在特定的模式下配置不符合预期，进而影响性能指标。
+      * 修复效果： 修改后模式切换后功能和性能正常。
+      * 更新建议：使用到模式切换时必须更新。
+  * **trng**
+    * (TL752X)：解决了使用高ahb clk时，芯片使用trng_rand接口获取不到随机数问题。
+      * 详细描述：设计的最大trng_clk为20MHz，当ahb_clk大于80Mhz（例如96MHz）时，如果使用trng_SAMPLE_CLOCK_is_INPUT_div_4的trng_clk_div，trng_clk就会大于20MHz，该模块工作异常，因此修改了trng_init接口以适应ahb时钟频率。
+      * 修复效果：使用高ahb clk时，trng模块工作正常。
+      * 更新建议：必须更新。
+- **BLE 通用功能**
+    * **LL**
+		* 修复 flash 擦写期间存在的小概率死机风险。
+        * 修复多路扩展广播场景下辅助广播（aux adv）时隙错误。
+        * 修复扩展广播自定义信道功能逻辑错误。
+	* **RTOS**	
+        * 修复开启 RTOS 后 PM 模块概率性异常问题。
+	* **OTA**	
+        * 修复部分芯片 blc_ota_setFirmwareSizeAndBootAddress 接口的参数检查逻辑。
+
+- **2.4G 通用功能**
+    * 修复 2.4G 模式下手动 TX 与 RX 通信失败问题（增加模式设置时序余量）。
+    * 修复 2.4G demo 与驱动代码 `TPLL_GenericHeader` 变量重名导致的编译失败问题。
+
+
+### BREAKING CHANGES
+
+**BLE 通用功能**
+	- 所有芯片：同步 tl_platform_sdk V4.1.0
+
+### Features
+
+* N/A
+
+### CodeSize
+
+* TLSR921X
+
+| reference design                    | Flash bin size (kBytes)    | IRAM size (kBytes)           | DRAM size (kBytes)   |
+| :-------------                      | :-----------------------:  | :--------------------------: | :------------------: |
+| acl_central_demo                    | 104.12                     | 53.06                        | 0.63                 |
+| acl_connection_demo                 | 126.23                     | 64.29                        | 0.81                 |
+| acl_peripheral_demo                 | 108.83                     | 54.75                        | 0.77                 |
+
+* TLSR922X/TLSR952X
+
+| reference design                    | Flash bin size (kBytes)    | IRAM size (kBytes)           | DRAM size (kBytes)   |
+| :-------------                      | :-----------------------:  | :--------------------------: | :------------------: |
+| acl_central_demo                    | 105.48                     | 54.37                        | 0.70                 |
+| acl_connection_demo                 | 127.69                     | 65.64                        | 0.94                 |
+| acl_peripheral_demo                 | 111.72                     | 55.86                        | 0.87                 |
+| eslp_ap_demo                        | 284.21                     | 117.79                       | 29.54                |
+
+* TL721X
+
+| reference design                    | Flash bin size (kBytes)    | IRAM size (kBytes)           | DRAM size (kBytes)   |
+| :-------------                      | :-----------------------:  | :--------------------------: | :------------------: |
+| acl_central_demo                    | 113.99                     | 61.00                        | 0.41                 |
+| acl_connection_demo                 | 136.78                     | 72.53                        | 0.66                 |
+| acl_peripheral_demo                 | 119.77                     | 61.25                        | 0.64                 |
+| eslp_ap_demo                        | 268.51                     | 122.05                       | 21.58                |
+
+* TL321X
+
+| reference design                    | Flash bin size (kBytes)    | IRAM size (kBytes)           | DRAM size (kBytes)   |
+| :-------------                      | :-----------------------:  | :--------------------------: | :------------------: |
+| acl_central_demo                    | 116.97                     | 59.95                        | 0.39                 |
+| acl_connection_demo                 | 139.72                     | 71.49                        | 0.64                 |
+| acl_peripheral_demo                 | 122.66                     | 60.21                        | 0.61                 |
+| eslp_esl_demo                       | 197.77                     | 67.99                        | 2.65                 |
+
+* TL322X
+
+| reference design                    | Flash bin size (kBytes)    | IRAM size (kBytes)           | DRAM size (kBytes)   |
+| :-------------                      | :-----------------------:  | :--------------------------: | :------------------: |
+| acl_central_demo                    | 120.28                     | 64.58                        | 0.43                 |
+| acl_connection_demo                 | 143.60                     | 75.86                        | 0.68                 |
+| acl_peripheral_demo                 | 126.51                     | 64.58                        | 0.69                 |
+
+* TL323X
+
+| reference design                    | Flash bin size (kBytes)    | IRAM size (kBytes)           | DRAM size (kBytes)   |
+| :-------------                      | :-----------------------:  | :--------------------------: | :------------------: |
+| acl_central_demo                    | 117.75                     | 61.78                        | 0.40                 |
+| acl_connection_demo                 | 141.22                     | 73.81                        | 0.65                 |
+| acl_peripheral_demo                 | 124.03                     | 62.53                        | 0.66                 |
+| eslp_esl_demo                       | 199.71                     | 70.61                        | 2.66                 |
+
+* TL521X
+
+| reference design                    | Flash bin size (kBytes)    | IRAM size (kBytes)           | DRAM size (kBytes)   |
+| :-------------                      | :-----------------------:  | :--------------------------: | :------------------: |
+| acl_central_demo                    | 118.25                     | 62.49                        | 0.39                 |
+| acl_connection_demo                 | 142.37                     | 75.01                        | 0.64                 |
+| acl_peripheral_demo                 | 124.41                     | 63.24                        | 0.65                 |
+| ble_remote                          | 127.17                     | 63.64                        | 2.15                 |
+
+
+**Note:** 上述 IRAM 统计包含了打印功能所需的 FIFO，关闭宏 TLKAPI_DEBUG_ENABLE，可以节省约 4.76 KB 的 IRAM。
+
+
 ## V4.0.4.8_Patch_0001(PR)
 
 
@@ -37,8 +254,9 @@
 
 ### BREAKING CHANGES
 
-* N/A
-
+* **BLE general function** 
+	* For all chips, synchronized tl_platform_sdk V4.1.0
+	
 ### Features
 
 * **BLE general function** 

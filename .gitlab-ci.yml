@@ -1,13 +1,22 @@
 stages:
   - checktab
-  - scc
-  - cmake_builds
-  - checkLicense
-  - build_TelinkIoTStudio
-  - build_Andes
   - oss
+  - scc
+  - genLicense
+  - checkLicense
+  - build_B91
+  - build_B92
+  - build_TL321X
+  - build_TL521X
+  - build_TL523X
+  - build_TL721X
+  - build_TL322X
+  - build_TL323X
+  - gen_test_bin
+  - fossid
   - plainPW_check
   - misspellChecking
+  - chinese_characters_check
   - sensitive_word_check
 
 
@@ -29,7 +38,18 @@ checktab:
     when: always
     paths:
     - checktabresult
-
+    
+oss:
+  tags:
+    - OSS
+  stage: oss
+  script:
+    - oss_checking .
+  artifacts:
+    when: always
+    paths:
+    - scan_result
+  when: manual
 
 scc:
   stage: scc 
@@ -45,6 +65,23 @@ scc:
     paths:
     - scc.txt
   when: always
+  
+genLicense:
+  variables:
+    CODE_COMPILE_ARCH: 'EAGLE_ANDES'
+    COV_PF_CATALOG: 'BLE'
+  stage: genLicense
+  before_script:
+  script:
+    - date
+    - generat_license_list
+    - date
+  artifacts:
+    paths:
+    - "license_list_gen.txt"
+    - "no_license_list_gen.txt"
+    - "mismatch_license_file_gen.txt"
+  when: manual
 
 
 checkLicense:
@@ -69,39 +106,13 @@ checkLicense:
     - "unknow_type_file.txt"
   when: always
 
-cmake_builds:
-  stage: cmake_builds
-  tags:
-    - TELINKIDE_LINUX
-  before_script:
-  script:
-    - cmake --version
-    - echo ${TL32_ELF_MCULIB_V5F_GCC12_2}
-    - echo ${TL32_ELF_MCULIB_V5_GCC12_2}
-    - echo ${TL32_ELF_MCULIB_V5F_GCC10_3}
-    - echo ${TL32_ELF_MCULIB_V5F_GCC7_4}
-    - echo ${TC32_GCC_Toolchain}
-
-    - run_cmake.sh TL_BLE_SDK_B91 all
-    - run_cmake.sh TL_BLE_SDK_B92 all
-    - run_cmake.sh TL_BLE_SDK_321X all
-    - run_cmake.sh TL_BLE_SDK_322X all
-    - run_cmake.sh TL_BLE_SDK_721X all
-  artifacts:
-    paths:
-    - "**/cmake_builds/**/*.bin"
-    - "**/cmake_builds/**/*.elf"
-
-
-build_TelinkIoTStudio:
+build_B91:
   variables:
-    ECLIPSE_PROJECT_PATH: './tl_ble_sdk/build/TL721X'
-    ECLIPSE_PROJECT_NAME: 'TL_BLE_SDK_721X'
+    ECLIPSE_PROJECT_PATH: './tl_ble_sdk/build/B91'
+    ECLIPSE_PROJECT_NAME: 'TL_BLE_SDK_B91'
     ECLIPSE_BUILD_TARGET: 'acl_connection_demo'            #Use code is more convenient than MACRO when multiple targets
-    #IDE: "TelinkIDE" #[build_all]
-    #PROJECT: "B95"  #[build_all]
-    #SKIP_MODULE: "feture_demo" #[build_all]
-  stage: build_TelinkIoTStudio
+
+  stage: build_B91
   tags:
     - TELINKIDE_LINUX
   before_script:
@@ -117,18 +128,55 @@ build_TelinkIoTStudio:
 
   artifacts:
     paths:
-    - "tl_ble_sdk/build/TL721X/**/*.lst"
-    - "tl_ble_sdk/build/TL721X/**/*.bin"
+    - "tl_ble_sdk/build/B91/**/*.lst"
+    - "tl_ble_sdk/build/B91/**/*.bin"
+    - "*.bin"
+    - "*.lst"
   when: manual
-  
+
+
+###################################################################################################################################################
+
+build_B92:
+  variables:
+    ECLIPSE_PROJECT_PATH: './tl_ble_sdk/build/B92'
+    ECLIPSE_PROJECT_NAME: 'TL_BLE_SDK_B92'
+    ECLIPSE_BUILD_TARGET: 'acl_connection_demo'            #Use code is more convenient than MACRO when multiple targets
+
+  stage: build_B92
+  tags:
+    - TELINKIDE_LINUX
+  before_script:
+  script:
+    - date
+    - echo "--------------- Will build Demo -----------------"
+    - echo $ECLIPSE_PROJECT_PATH --- $ECLIPSE_PROJECT_NAME/$ECLIPSE_BUILD_TARGET
+    #- compile_project_all_modules.sh $IDE $PROJECT #[build_all] This cmd can trigger build all targets in project configuration
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/$ECLIPSE_BUILD_TARGET   #acl_connection_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/acl_central_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/acl_peripheral_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/eslp_ap_demo
+    - echo "--------------- Building CS demo -----------------"
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/cs_reflector_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/cs_initiator_demo
+    - date
+
+  artifacts:
+    paths:
+    - "tl_ble_sdk/build/B92/**/*.lst"
+    - "tl_ble_sdk/build/B92/**/*.bin"
+    - "*.bin"
+    - "*.lst"
+  when: always
+###################################################################################################################################################
+
+build_TL321X:
   variables:
     ECLIPSE_PROJECT_PATH: './tl_ble_sdk/build/TL321X'
     ECLIPSE_PROJECT_NAME: 'TL_BLE_SDK_321X'
     ECLIPSE_BUILD_TARGET: 'acl_connection_demo'            #Use code is more convenient than MACRO when multiple targets
-    #IDE: "TelinkIDE" #[build_all]
-    #PROJECT: "B95"  #[build_all]
-    #SKIP_MODULE: "feture_demo" #[build_all]
-  stage: build_TelinkIoTStudio
+
+  stage: build_TL321X
   tags:
     - TELINKIDE_LINUX
   before_script:
@@ -140,24 +188,26 @@ build_TelinkIoTStudio:
     - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/$ECLIPSE_BUILD_TARGET   #acl_connection_demo
     - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/acl_central_demo
     - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/acl_peripheral_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/eslp_esl_demo
     - date
 
   artifacts:
     paths:
     - "tl_ble_sdk/build/TL321X/**/*.lst"
     - "tl_ble_sdk/build/TL321X/**/*.bin"
-  when: manual
- 
+    - "*.bin"
+    - "*.lst"
+  when: always
 
-build_Andes:
+
+###################################################################################################################################################
+
+build_TL521X:
   variables:
-    ECLIPSE_PROJECT_PATH: './tl_ble_sdk/build/B91'
-    ECLIPSE_PROJECT_NAME: 'B91_ble_multi_conn_sdk'
-    ECLIPSE_BUILD_TARGET: 'acl_connection_demo'            #Use code is more convenient than MACRO when multiple targets
-    #IDE: "TelinkIDE" #[build_all]
-    #PROJECT: "B92"  #[build_all]
-    #SKIP_MODULE: "feture_demo" #[build_all]
-  stage: build_Andes
+    ECLIPSE_PROJECT_PATH: './tl_ble_sdk/build/TL521X'
+    ECLIPSE_PROJECT_NAME: 'TL_BLE_SDK_521X'
+    ECLIPSE_BUILD_TARGET: 'acl_connection_demo'
+  stage: build_TL521X
   tags:
     - TELINKIDE_LINUX
   before_script:
@@ -165,44 +215,203 @@ build_Andes:
     - date
     - echo "--------------- Will build Demo -----------------"
     - echo $ECLIPSE_PROJECT_PATH --- $ECLIPSE_PROJECT_NAME/$ECLIPSE_BUILD_TARGET
-    #- chmod 777 ./tl_ble_sdk/tl_check_fw.bat   # Linux do not support bat
-    #- compile_project_all_modules.sh $IDE $PROJECT #[build_all] This cmd can trigger build all targets in project configuration
-    - $ANDESRISCV_ECLIPSE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/$ECLIPSE_BUILD_TARGET   #acl_connection_demo
-    - $ANDESRISCV_ECLIPSE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/acl_central_demo
-    - $ANDESRISCV_ECLIPSE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/acl_peripheral_demo
-# feature build script, this YAML version cannot use target(&) and reference(*) semantics
-#     - MACRO=FEATURE_TEST_MODE
-#     - MACRO_VAL=TEST_LL_MD
-#     - MACRO_PATH=./b92_ble_multiconn_sdk/vendor/feature_demo/feature_config.h
-#     - sed  -i "/#define\s\+${MACRO}/c#define ${MACRO}\t\t${MACRO_VAL}" $MACRO_PATH
-#     - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/feature_demo
-#     - mv $ECLIPSE_PROJECT_PATH/feature_demo/feature_demo.bin    $ECLIPSE_PROJECT_PATH/feature_demo/$MACRO_VAL.bin
-#     - mv $ECLIPSE_PROJECT_PATH/feature_demo/feature_demo.lst    $ECLIPSE_PROJECT_PATH/feature_demo/$MACRO_VAL.lst
-#     
-#     - MACRO=FEATURE_TEST_MODE
-#     - MACRO_VAL=TEST_OTA
-#     - MACRO_PATH=./b92_ble_multiconn_sdk/vendor/feature_demo/feature_config.h
-#     - sed  -i "/#define\s\+${MACRO}/c#define ${MACRO}\t\t${MACRO_VAL}" $MACRO_PATH
-#     - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/feature_demo
-#     - mv $ECLIPSE_PROJECT_PATH/feature_demo/feature_demo.bin    $ECLIPSE_PROJECT_PATH/feature_demo/$MACRO_VAL.bin
-#     - mv $ECLIPSE_PROJECT_PATH/feature_demo/feature_demo.lst    $ECLIPSE_PROJECT_PATH/feature_demo/$MACRO_VAL.lst
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/$ECLIPSE_BUILD_TARGET   #acl_connection_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/acl_central_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/acl_peripheral_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/ble_remote
     - date
-  artifacts:
-    paths:
-    - "tl_ble_sdk/build/B91/**/objdump.txt"
-    - "tl_ble_sdk/build/B91/**/*.bin"
-  when: manual
 
-oss:
-  tags:
-    - OSS
-  stage: oss
-  script:
-    - oss_checking .
   artifacts:
     paths:
-    - scan_result
-  when: manual      # Just check
+    - "tl_ble_sdk/build/TL521X/**/*.lst"
+    - "tl_ble_sdk/build/TL521X/**/*.bin"
+    - "*.bin"
+    - "*.lst"
+  when: always
+
+
+###################################################################################################################################################
+
+# xPack GNU RISC-V GCC14.2 工具链准备（TL523X 必需：proj_lib 为 GCC14.2 ZSTD-LTO）
+.xpack_toolchain:
+  cache:
+    key: xpack-riscv-none-elf-gcc-14.2.0-3
+    paths:
+      - .ci_toolchains
+  before_script:
+    - |
+      set -e
+      if ! command -v riscv-none-elf-gcc >/dev/null 2>&1; then
+        echo "riscv-none-elf-gcc not found in PATH, searching installed toolchains..."
+        for d in "$HOME"/.Telink_Tools/*/xPack-GNU-GCC*/bin \
+                 "$HOME"/.Telink_Tools/*/bin \
+                 /opt/*/xPack-GNU-GCC*/bin /opt/xpack*/bin /usr/local/xpack*/bin; do
+          if [ -x "$d/riscv-none-elf-gcc" ]; then
+            export PATH="$d:$PATH"
+            echo "Use toolchain: $d"
+            break
+          fi
+        done
+      fi
+      if ! command -v riscv-none-elf-gcc >/dev/null 2>&1; then
+        TC_ROOT="${CI_PROJECT_DIR}/.ci_toolchains"
+        TC_BIN=$(find "$TC_ROOT" -maxdepth 4 -type f -name riscv-none-elf-gcc 2>/dev/null | head -n 1)
+        if [ -z "$TC_BIN" ]; then
+          echo "Downloading xPack GNU RISC-V GCC 14.2.0-3 ..."
+          mkdir -p "$TC_ROOT"
+          XPACK_URL="https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases/download/v14.2.0-3/xpack-riscv-none-elf-gcc-14.2.0-3-linux-x64.tar.gz"
+          if command -v curl >/dev/null 2>&1; then
+            curl -fL --retry 3 -o /tmp/xpack-riscv-none-elf-gcc.tar.gz "$XPACK_URL"
+          else
+            wget -O /tmp/xpack-riscv-none-elf-gcc.tar.gz "$XPACK_URL"
+          fi
+          tar -xf /tmp/xpack-riscv-none-elf-gcc.tar.gz -C "$TC_ROOT"
+          rm -f /tmp/xpack-riscv-none-elf-gcc.tar.gz
+          TC_BIN=$(find "$TC_ROOT" -maxdepth 4 -type f -name riscv-none-elf-gcc 2>/dev/null | head -n 1)
+        fi
+        if [ -z "$TC_BIN" ]; then
+          echo "ERROR: riscv-none-elf-gcc 14.2 not available on this runner."
+          exit 1
+        fi
+        export PATH="$(dirname "$TC_BIN"):$PATH"
+      fi
+      command -v riscv-none-elf-gcc
+      riscv-none-elf-gcc --version | head -n 1
+      export TOOLCHAIN_PATH="$(dirname "$(dirname "$(command -v riscv-none-elf-gcc)")")"
+      echo "TOOLCHAIN_PATH=${TOOLCHAIN_PATH}"
+
+build_TL523X:
+  extends: .xpack_toolchain
+  stage: build_TL523X
+  tags:
+    - TELINKIDE_LINUX
+  script:
+    - cmake --version
+    - bash ./run_cmake.sh TL_BLE_SDK_523X all
+
+  artifacts:
+    paths:
+    - "**/cmake_builds/TL_BLE_SDK_523X/*/*.bin"
+    - "**/cmake_builds/TL_BLE_SDK_523X/*/*.elf"
+    - "**/cmake_builds/TL_BLE_SDK_523X/*/*.lst"
+  when: always
+
+
+###################################################################################################################################################
+
+build_TL721X:
+  variables:
+    ECLIPSE_PROJECT_PATH: './tl_ble_sdk/build/TL721X'
+    ECLIPSE_PROJECT_NAME: 'TL_BLE_SDK_721X'
+    ECLIPSE_BUILD_TARGET: 'acl_connection_demo'            #Use code is more convenient than MACRO when multiple targets
+
+  stage: build_TL721X
+  tags:
+    - TELINKIDE_LINUX
+  before_script:
+  script:
+    - date
+    - echo "--------------- Will build Demo -----------------"
+    - echo $ECLIPSE_PROJECT_PATH --- $ECLIPSE_PROJECT_NAME/$ECLIPSE_BUILD_TARGET
+    #- compile_project_all_modules.sh $IDE $PROJECT #[build_all] This cmd can trigger build all targets in project configuration
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/$ECLIPSE_BUILD_TARGET   #acl_connection_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/acl_central_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/acl_peripheral_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/eslp_ap_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/cs_initiator_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/cs_reflector_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/CS_Initiator_Test
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/CS_Reflector_Test
+    - date
+
+  artifacts:
+    paths:
+    - "tl_ble_sdk/build/TL721X/**/*.lst"
+    - "tl_ble_sdk/build/TL721X/**/*.bin"
+    - "*.bin"
+    - "*.lst"
+  when: always
+
+
+###################################################################################################################################################
+
+build_TL322X:
+  variables:
+    ECLIPSE_PROJECT_PATH: './tl_ble_sdk/build/TL322X'
+    ECLIPSE_PROJECT_NAME: 'TL_BLE_SDK_322X'
+    ECLIPSE_BUILD_TARGET: 'acl_connection_demo'            #Use code is more convenient than MACRO when multiple targets
+
+  stage: build_TL322X
+  tags:
+    - TELINKIDE_LINUX
+  before_script:
+  script:
+    - date
+    - echo "--------------- Will build Demo -----------------"
+    - echo $ECLIPSE_PROJECT_PATH --- $ECLIPSE_PROJECT_NAME/$ECLIPSE_BUILD_TARGET
+    #- compile_project_all_modules.sh $IDE $PROJECT #[build_all] This cmd can trigger build all targets in project configuration
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/$ECLIPSE_BUILD_TARGET   #acl_connection_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/acl_peripheral_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/acl_central_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/n22_ble_controller
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/cs_initiator_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/cs_reflector_demo
+    - date
+
+  artifacts:
+    paths:
+    - "tl_ble_sdk/build/TL322X/**/*.lst"
+    - "tl_ble_sdk/build/TL322X/**/*.bin"
+    - "*.bin"
+    - "*.lst"
+  when: always
+
+###################################################################################################################################################
+
+build_TL323X:
+  variables:
+  variables:
+    ECLIPSE_PROJECT_PATH: './tl_ble_sdk/build/TL323X'
+    ECLIPSE_PROJECT_NAME: 'TL_BLE_SDK_323X'
+    ECLIPSE_BUILD_TARGET: 'acl_connection_demo'            #Use code is more convenient than MACRO when multiple targets
+
+  stage: build_TL323X
+  tags:
+    - TELINKIDE_LINUX
+  before_script:
+  script:
+    - date
+    - echo "--------------- Will build Demo -----------------"
+    - echo $ECLIPSE_PROJECT_PATH --- $ECLIPSE_PROJECT_NAME/$ECLIPSE_BUILD_TARGET
+    #- compile_project_all_modules.sh $IDE $PROJECT #[build_all] This cmd can trigger build all targets in project configuration
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/$ECLIPSE_BUILD_TARGET   #acl_connection_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/acl_central_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/acl_peripheral_demo
+    - $TELINK_IDE_BUILD  -data ${CI_PIPELINE_ID}_WS  -import $ECLIPSE_PROJECT_PATH -cleanBuild $ECLIPSE_PROJECT_NAME/eslp_esl_demo
+    - date
+
+  artifacts:
+    paths:
+    - "tl_ble_sdk/build/TL323X/**/*.lst"
+    - "tl_ble_sdk/build/TL323X/**/*.bin"
+    - "*.bin"
+    - "*.lst"
+  when: always
+
+
+###################################################################################################################################################
+
+  
+fossid:
+  tags:
+    - FOSSID
+  stage: fossid
+  script:
+    - fossid_check.sh
+  artifacts:
+    paths:
+    - fossid*.txt
+  when: manual
 
 plainPW_check:
   stage: plainPW_check
@@ -244,3 +453,110 @@ sensitive_word_check:
         exit 1
       fi
   when: manual  # Just check, ignore matches in lib files
+
+###################################################################################################################################################
+# gen_test_bin: 按测试类别生成测试 bin (手动触发)
+#   OTA_test:          OTA 互切测试 (蓝/绿)
+#   stability_test:    稳定性测试 (1S 长连接)
+#   compatibility_test: 兼容性测试 (0_/1_ 设备名, 35ms)
+#   current_test:      电流测试 (广播 1S / 连接 35ms)
+#   basic_test:        基本功能测试
+# 每个芯片一个 job, 输出 test_bin_<CHIP>.tar.gz
+###################################################################################################################################################
+
+gen_test_bin_B91:
+  stage: gen_test_bin
+  tags:
+    - TELINKIDE_LINUX
+  script:
+    - bash test_bin_patches/gen_test_bin.sh B91
+  artifacts:
+    paths:
+      - test_bin_B91.tar.gz
+    expire_in: 1 week
+  when: manual
+
+gen_test_bin_B92:
+  stage: gen_test_bin
+  tags:
+    - TELINKIDE_LINUX
+  script:
+    - bash test_bin_patches/gen_test_bin.sh B92
+  artifacts:
+    paths:
+      - test_bin_B92.tar.gz
+    expire_in: 1 week
+  when: manual
+
+gen_test_bin_TL321X:
+  stage: gen_test_bin
+  tags:
+    - TELINKIDE_LINUX
+  script:
+    - bash test_bin_patches/gen_test_bin.sh TL321X
+  artifacts:
+    paths:
+      - test_bin_TL321X.tar.gz
+    expire_in: 1 week
+  when: manual
+
+gen_test_bin_TL322X:
+  stage: gen_test_bin
+  tags:
+    - TELINKIDE_LINUX
+  script:
+    - bash test_bin_patches/gen_test_bin.sh TL322X
+  artifacts:
+    paths:
+      - test_bin_TL322X.tar.gz
+    expire_in: 1 week
+  when: manual
+
+gen_test_bin_TL323X:
+  stage: gen_test_bin
+  tags:
+    - TELINKIDE_LINUX
+  script:
+    - bash test_bin_patches/gen_test_bin.sh TL323X
+  artifacts:
+    paths:
+      - test_bin_TL323X.tar.gz
+    expire_in: 1 week
+  when: manual
+
+gen_test_bin_TL521X:
+  stage: gen_test_bin
+  tags:
+    - TELINKIDE_LINUX
+  script:
+    - bash test_bin_patches/gen_test_bin.sh TL521X
+  artifacts:
+    paths:
+      - test_bin_TL521X.tar.gz
+    expire_in: 1 week
+  when: manual
+
+gen_test_bin_TL523X:
+  extends: .xpack_toolchain
+  stage: gen_test_bin
+  tags:
+    - TELINKIDE_LINUX
+  script:
+    - bash test_bin_patches/gen_test_bin.sh TL523X
+  artifacts:
+    paths:
+      - test_bin_TL523X.tar.gz
+    expire_in: 1 week
+  when: manual
+
+gen_test_bin_TL721X:
+  stage: gen_test_bin
+  tags:
+    - TELINKIDE_LINUX
+  script:
+    - bash test_bin_patches/gen_test_bin.sh TL721X
+  artifacts:
+    paths:
+      - test_bin_TL721X.tar.gz
+    expire_in: 1 week
+  when: manual

@@ -1,0 +1,24 @@
+# CMake 构建输出目录
+cmake_builds/
+# Generated build output
+/tl_ble_sdk/cmake_builds/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+
+# IDE / project generator output
+.vscode/
+.settings/
+/tl_ble_sdk/build/*/.settings/
+/tl_ble_sdk/build/*/.gitignore
+
+# Compiled artifacts
+*.o
+*.d
+*.elf
+*.bin
+*.hex
+*.lst
+*.map
+*.axf
+*.su

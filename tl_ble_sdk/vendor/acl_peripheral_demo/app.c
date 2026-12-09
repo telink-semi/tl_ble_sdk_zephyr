@@ -692,7 +692,7 @@ _attribute_no_inline_ void user_init_normal(void)
 
     blc_ll_setAdvData(tbl_advData, sizeof(tbl_advData));
     blc_ll_setScanRspData(tbl_scanRsp, sizeof(tbl_scanRsp));
-    blc_ll_setAdvParam(ADV_INTERVAL_200MS, ADV_INTERVAL_200MS, ADV_TYPE_CONNECTABLE_UNDIRECTED, OWN_ADDRESS_PUBLIC, 0, NULL, BLT_ENABLE_ADV_ALL, ADV_FP_NONE);
+    blc_ll_setAdvParam(ADV_INTERVAL_200MS, ADV_INTERVAL_200MS, ADV_TYPE_CONNECTABLE_UNDIRECTED, app_own_address_type, 0, NULL, BLT_ENABLE_ADV_ALL, ADV_FP_NONE);
     blc_ll_setAdvEnable(BLC_ADV_ENABLE); //ADV enable
     //blc_ll_setMaxAdvDelay_for_AdvEvent(MAX_DELAY_0MS);
 
@@ -724,6 +724,8 @@ _attribute_no_inline_ void user_init_normal(void)
        #elif (MCU_CORE_TYPE == MCU_CORE_TL323X)
     blc_pm_setDeepsleepRetentionEarlyWakeupTiming(600);
     #elif (MCU_CORE_TYPE == MCU_CORE_TL521X)
+        blc_pm_setDeepsleepRetentionEarlyWakeupTiming(600);
+    #elif (MCU_CORE_TYPE == MCU_CORE_TL523X)
         blc_pm_setDeepsleepRetentionEarlyWakeupTiming(600);
     #endif/* MCU_CORE_TYPE */
     #else

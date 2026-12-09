@@ -68,4 +68,5 @@
  * @param[in]  number - the size of the buffer.
  * @return     the actual length of version string.
  */
-unsigned char blc_get_sdk_version(unsigned char *pbuf, unsigned char number);
+unsigned char tlk_get_sdk_version(unsigned char *pbuf, unsigned char number);
+#define blc_get_sdk_version tlk_get_sdk_version

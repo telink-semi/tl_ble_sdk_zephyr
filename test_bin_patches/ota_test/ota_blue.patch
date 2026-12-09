@@ -1,0 +1,72 @@
+diff --git a/tl_ble_sdk/vendor/acl_peripheral_demo/app.c b/tl_ble_sdk/vendor/acl_peripheral_demo/app.c
+index 421142e4..badf3d33 100644
+--- a/tl_ble_sdk/vendor/acl_peripheral_demo/app.c
++++ b/tl_ble_sdk/vendor/acl_peripheral_demo/app.c
+@@ -748,7 +748,8 @@ _attribute_no_inline_ void user_init_normal(void)
+     #endif
+ 
+     blc_ota_initOtaServer_module();
+-    blc_ota_setOtaProcessTimeout(30);
++    blc_ota_setOtaProcessTimeout(1000);
++    blc_ota_setOtaDataPacketTimeout(20);
+ #endif
+     ////////////////////////////////////////////////////////////////////////////////////////////////
+ 
+diff --git a/tl_ble_sdk/vendor/acl_peripheral_demo/app_buffer.h b/tl_ble_sdk/vendor/acl_peripheral_demo/app_buffer.h
+index 7013b15b..3d4f4ddc 100644
+--- a/tl_ble_sdk/vendor/acl_peripheral_demo/app_buffer.h
++++ b/tl_ble_sdk/vendor/acl_peripheral_demo/app_buffer.h
+@@ -36,7 +36,7 @@
+  * 1. should be in range of 27 ~ 251
+  * 2. for CIS peripheral, receive ll_cis_req(36Byte), must be equal to or greater than 36
+  */
+-#define ACL_CONN_MAX_RX_OCTETS 27 //user set value
++#define ACL_CONN_MAX_RX_OCTETS 251 //user set value
+ 
+ 
+ /**
+@@ -50,8 +50,8 @@
+  * 1. should be in range of 27 ~ 251
+  * 2. for CIS central, send ll_cis_req(36Byte), ACL_CENTRAL_MAX_TX_OCTETS must be equal to or greater than 36
+  */
+-#define ACL_CENTRAL_MAX_TX_OCTETS 27 //user set value
+-#define ACL_PERIPHR_MAX_TX_OCTETS 27 //user set value
++#define ACL_CENTRAL_MAX_TX_OCTETS 251 //user set value
++#define ACL_PERIPHR_MAX_TX_OCTETS 251 //user set value
+ 
+ 
+ /**
+@@ -107,7 +107,7 @@ extern u8 app_acl_per_tx_fifo[];
+  * CENTRAL_L2CAP_BUFF_SIZE & PERIPHR_L2CAP_BUFF_SIZE
+  * 1. must use CAL_L2CAP_BUFF_SIZE to calculate, user can not change !!!
+  */
+-#define PERIPHR_ATT_RX_MTU      23                                      //user set value
++#define PERIPHR_ATT_RX_MTU      247                                      //user set value
+ 
+ 
+ #define PERIPHR_L2CAP_BUFF_SIZE CAL_L2CAP_BUFF_SIZE(PERIPHR_ATT_RX_MTU) //user can not change !!!
+diff --git a/tl_ble_sdk/vendor/acl_peripheral_demo/app_config.h b/tl_ble_sdk/vendor/acl_peripheral_demo/app_config.h
+index e8743b2b..addd6e5a 100644
+--- a/tl_ble_sdk/vendor/acl_peripheral_demo/app_config.h
++++ b/tl_ble_sdk/vendor/acl_peripheral_demo/app_config.h
+@@ -27,7 +27,7 @@
+ 
+ 
+ #define ACL_CENTRAL_MAX_NUM                         0 // ACL central maximum number
+-#define ACL_PERIPHR_MAX_NUM                         4 // ACL peripheral maximum number
++#define ACL_PERIPHR_MAX_NUM                         1 // ACL peripheral maximum number
+ 
+ /* TL523X only supports one central link and one peripheral link at most in this SDK
+  * version, so clamp the application level connection numbers to 1 on this chip. */
+diff --git a/tl_ble_sdk/vendor/acl_peripheral_demo/main.c b/tl_ble_sdk/vendor/acl_peripheral_demo/main.c
+index 4892fde6..cc2d3f6d 100644
+--- a/tl_ble_sdk/vendor/acl_peripheral_demo/main.c
++++ b/tl_ble_sdk/vendor/acl_peripheral_demo/main.c
+@@ -194,6 +194,7 @@ _attribute_ram_code_ int main(void)
+     while (1);
+ #else
+ 
++    gpio_write(GPIO_LED_BLUE, 1);
+     while (1) {
+         main_loop();
+ 

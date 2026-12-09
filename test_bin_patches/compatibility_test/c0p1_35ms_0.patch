@@ -1,0 +1,91 @@
+diff --git a/tl_ble_sdk/vendor/acl_peripheral_demo/app.c b/tl_ble_sdk/vendor/acl_peripheral_demo/app.c
+index 421142e4..034e669a 100644
+--- a/tl_ble_sdk/vendor/acl_peripheral_demo/app.c
++++ b/tl_ble_sdk/vendor/acl_peripheral_demo/app.c
+@@ -39,8 +39,10 @@ _attribute_ble_data_retention_ u8 ota_is_working = 0;
+  * @brief   BLE Advertising data
+  */
+ const u8 tbl_advData[] = {
+-    13,
++    16,
+     DT_COMPLETE_LOCAL_NAME,
++    '0',
++    '_',
+     'p',
+     'e',
+     'r',
+@@ -48,11 +50,12 @@ const u8 tbl_advData[] = {
+     'p',
+     'h',
+     'r',
+-    '_',
+     'd',
+     'e',
+     'm',
+     'o',
++    'O',
++    's',
+     2,
+     DT_FLAGS,
+     0x05, // BLE limited discoverable mode and BR/EDR not supported
+@@ -72,8 +75,10 @@ const u8 tbl_advData[] = {
+  * @brief   BLE Scan Response Packet data
+  */
+ const u8 tbl_scanRsp[] = {
+-    13,
++    16,
+     DT_COMPLETE_LOCAL_NAME,
++    '0',
++    '_',
+     'p',
+     'e',
+     'r',
+@@ -81,11 +86,12 @@ const u8 tbl_scanRsp[] = {
+     'p',
+     'h',
+     'r',
+-    '_',
+     'd',
+     'e',
+     'm',
+     'o',
++    'O',
++    's',
+ };
+ 
+ /**
+@@ -692,7 +698,7 @@ _attribute_no_inline_ void user_init_normal(void)
+ 
+     blc_ll_setAdvData(tbl_advData, sizeof(tbl_advData));
+     blc_ll_setScanRspData(tbl_scanRsp, sizeof(tbl_scanRsp));
+-    blc_ll_setAdvParam(ADV_INTERVAL_200MS, ADV_INTERVAL_200MS, ADV_TYPE_CONNECTABLE_UNDIRECTED, OWN_ADDRESS_PUBLIC, 0, NULL, BLT_ENABLE_ADV_ALL, ADV_FP_NONE);
++    blc_ll_setAdvParam(ADV_INTERVAL_35MS, ADV_INTERVAL_35MS, ADV_TYPE_CONNECTABLE_UNDIRECTED, OWN_ADDRESS_PUBLIC, 0, NULL, BLT_ENABLE_ADV_ALL, ADV_FP_NONE);
+     blc_ll_setAdvEnable(BLC_ADV_ENABLE); //ADV enable
+     //blc_ll_setMaxAdvDelay_for_AdvEvent(MAX_DELAY_0MS);
+ 
+diff --git a/tl_ble_sdk/vendor/acl_peripheral_demo/app_att.c b/tl_ble_sdk/vendor/acl_peripheral_demo/app_att.c
+index 45f54ae4..003e561c 100644
+--- a/tl_ble_sdk/vendor/acl_peripheral_demo/app_att.c
++++ b/tl_ble_sdk/vendor/acl_peripheral_demo/app_att.c
+@@ -78,7 +78,7 @@ _attribute_ble_data_retention_ static u16 serviceChangeVal[2] = {0};
+ 
+ _attribute_ble_data_retention_ static u8 serviceChangeCCC[2] = {0, 0};
+ 
+-static const u8 my_devName[] = {'p', 'e', 'r', 'i', 'p', 'h', 'r', '_', 'd', 'e', 'm', 'o'};
++static const u8 my_devName[] = {'0', '_', 'p', 'e', 'r', 'i', 'p', 'h', 'r', 'd', 'e', 'm', 'o', 'O', 's'};
+ 
+ static const u8 my_PnPtrs[] = {0x02, 0x8a, 0x24, 0x66, 0x82, 0x01, 0x00};
+ 
+diff --git a/tl_ble_sdk/vendor/acl_peripheral_demo/app_config.h b/tl_ble_sdk/vendor/acl_peripheral_demo/app_config.h
+index e8743b2b..addd6e5a 100644
+--- a/tl_ble_sdk/vendor/acl_peripheral_demo/app_config.h
++++ b/tl_ble_sdk/vendor/acl_peripheral_demo/app_config.h
+@@ -27,7 +27,7 @@
+ 
+ 
+ #define ACL_CENTRAL_MAX_NUM                         0 // ACL central maximum number
+-#define ACL_PERIPHR_MAX_NUM                         4 // ACL peripheral maximum number
++#define ACL_PERIPHR_MAX_NUM                         1 // ACL peripheral maximum number
+ 
+ /* TL523X only supports one central link and one peripheral link at most in this SDK
+  * version, so clamp the application level connection numbers to 1 on this chip. */

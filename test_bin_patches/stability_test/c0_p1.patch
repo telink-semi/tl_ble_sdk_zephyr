@@ -1,0 +1,26 @@
+diff --git a/tl_ble_sdk/vendor/acl_peripheral_demo/app.c b/tl_ble_sdk/vendor/acl_peripheral_demo/app.c
+index 421142e4..0313e5ba 100644
+--- a/tl_ble_sdk/vendor/acl_peripheral_demo/app.c
++++ b/tl_ble_sdk/vendor/acl_peripheral_demo/app.c
+@@ -110,7 +110,7 @@ int app_le_connection_complete_event_handle(u8 *p)
+         dev_char_info_insert_by_conn_event(pConnEvt);
+ 
+         if (pConnEvt->role == ACL_ROLE_PERIPHERAL) {
+-            //bls_l2cap_requestConnParamUpdate(pConnEvt->connHandle, CONN_INTERVAL_20MS, CONN_INTERVAL_20MS, 49, CONN_TIMEOUT_4S);  // 1 second
++            bls_l2cap_requestConnParamUpdate(pConnEvt->connHandle, CONN_INTERVAL_20MS, CONN_INTERVAL_20MS, 49, CONN_TIMEOUT_4S);  // 1 second
+         }
+     }
+ #if defined(TLK_ONLY_BLE_HOST)
+diff --git a/tl_ble_sdk/vendor/acl_peripheral_demo/app_config.h b/tl_ble_sdk/vendor/acl_peripheral_demo/app_config.h
+index e8743b2b..addd6e5a 100644
+--- a/tl_ble_sdk/vendor/acl_peripheral_demo/app_config.h
++++ b/tl_ble_sdk/vendor/acl_peripheral_demo/app_config.h
+@@ -27,7 +27,7 @@
+ 
+ 
+ #define ACL_CENTRAL_MAX_NUM                         0 // ACL central maximum number
+-#define ACL_PERIPHR_MAX_NUM                         4 // ACL peripheral maximum number
++#define ACL_PERIPHR_MAX_NUM                         1 // ACL peripheral maximum number
+ 
+ /* TL523X only supports one central link and one peripheral link at most in this SDK
+  * version, so clamp the application level connection numbers to 1 on this chip. */

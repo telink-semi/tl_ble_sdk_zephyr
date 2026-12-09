@@ -23,6 +23,7 @@
  *******************************************************************************************************/
  #include "user_config.h"
 #ifdef MCU_STARTUP_FLASH
+#include "lpc_flash_prot.h"
 /**
  * @brief   Set "DP_THROUGH_SWIRE_DIS" as "1" to disable the "dp_through_swire" function. Set "DP_THROUGH_SWIRE_DIS" as "0" to enable the "dp_through_swire" function.
  *          Risk description:
@@ -380,6 +381,14 @@ _END:
 _IRESET_ENTRY:
     /* Decide whether this is an NMI or cold reset */
     j       _ISTART
+    /* Reserve 4 bytes at the fixed RAM address LPC_FLASH_PROT_VALUE_ADDR(defined in lpc_flash_prot.h) for
+     * the LPC flash-protect feature: the DMA triggered by LPC/PEM reads this fixed address at the time of
+     * the trigger and writes the value(LPC_FLASH_PROT_REG_RST_VALUE) to reg_rst(SC+0x20) to hold MSPI/MCU
+     * during power-down(see lpc.c lpc_pem_flash_prot_config()). This section is copied from nvm to RAM
+     * (VMA 0x0) at every cold boot, so the value is always initialized. The reserved 4 bytes are dedicated
+     * to the Driver and MUST NOT be reused by other SDKs. */
+    .org LPC_FLASH_PROT_VALUE_ADDR
+    .word LPC_FLASH_PROT_REG_RST_VALUE
 
     /* BLE SDK use: change from 0x22 to 0x24 */
     .org 0x24
