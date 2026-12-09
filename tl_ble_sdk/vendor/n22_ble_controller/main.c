@@ -117,6 +117,8 @@ CLIC_ISR_REGISTER(timer0_irq_handler, IRQ_TIMER0)
  */
 __INLINE void blc_app_system_init(void)
 {
+    g_chip_version = read_reg8(0x14083d);
+
     clic_init();
     clic_preempt_feature_en();
     rf_n22_dig_init();

@@ -61,6 +61,17 @@
 #define HCI_OGF_VENDOR                0x3F
 
 /**
+ *  @brief  OCF of the vendor specific DTM test commands (OGF 0x3F) used to run
+ *          the private 4M/6M PHY: the Telink extension of the standard
+ *          "LE Receiver Test v3" (0x204F) / "LE Transmitter Test v4" (0x207B),
+ *          the PHY parameter additionally accepts 0x05 = private 4M / 0x06 = private 6M.
+ *          - 0xFCA2: LE Receiver Test v3
+ *          - 0xFCA1: LE Transmitter Test v4
+ */
+#define HCI_CMD_VS_LE_RECEIVER_TEST_V3    0x0A2 // full opcode 0xFCA2
+#define HCI_CMD_VS_LE_TRANSMITTER_TEST_V4 0x0A1 // full opcode 0xFCA1
+
+/**
  *  @brief  Build the full 2-byte HCI command opcode from an OGF field value
  *          and an OCF value. OGF occupies bits 10-15 (6 bits), OCF occupies
  *          bits 0-9 (10 bits). All table opcodes MUST be generated with this
@@ -131,6 +142,7 @@ extern const hci_ocf_cmd_t app_le_ocf_table[];
 #if (APP_LE_HDT_EN)
 extern const hci_ocf_cmd_t app_hdt_ocf_table[];
 #endif
+extern const hci_ocf_cmd_t app_vendor_ocf_table[];
 
 extern const hci_ogf_group_t app_ogf_table[];
 

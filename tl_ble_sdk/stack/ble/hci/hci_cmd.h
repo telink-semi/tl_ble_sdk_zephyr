@@ -2916,6 +2916,8 @@ void hci_cmd_handle_le_read_rf_path_compensation(u16 opcode, u8 *p_param);
 void hci_cmd_handle_le_write_rf_path_compensation(u16 opcode, u8 *p_param);
 void hci_cmd_handle_le_set_privacy_mode(u16 opcode, u8 *p_param);
 void hci_cmd_handle_le_receiver_test_v3(u16 opcode, u8 *p_param);
+void hci_cmd_handle_le_vendor_receiver_test_v3(u16 opcode, u8 *p_param);
+void hci_cmd_handle_le_vendor_transmitter_test_v4(u16 opcode, u8 *p_param);
 void hci_cmd_handle_le_set_connectionless_cte_transmit_parameters(u16 opcode, u8 *p_param);
 void hci_cmd_handle_le_set_connectionless_cte_transmit_enable(u16 opcode, u8 *p_param);
 void hci_cmd_handle_le_set_connectionless_iq_sampling_enable(u16 opcode, u8 *p_param);

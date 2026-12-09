@@ -9,8 +9,10 @@
  *          - the table-driven dispatch (blc_hci_dispatch) and the host packet
  *            entries (blc_hci_handler/blc_hci_handler_n22) are part of this
  *            module, so the application owns its HCI command set
- *          - the OGF(0x3F) vendor specific commands are delegated to the
- *            callback registered by
+ *          - the OGF(0x3F) vendor specific commands are first matched against
+ *            the app vendor OCF table (e.g. the private 4M/6M DTM test
+ *            commands 0xFCA1/0xFCA2); any other OGF(0x3F) command is delegated
+ *            to the callback registered by
  *            blc_hci_registerControllerVendorCmdProcess_Callback()
  *
  * @author  BLE GROUP
@@ -68,6 +70,8 @@ void blc_hci_registerControllerVendorCmdProcess_Callback(hci_vendor_process_call
 
 STATIC_ASSERT(HCI_OPCODE_VALUE(HCI_OGF_LE_CONTROLLER, HCI_CMD_LE_SET_EVENT_MASK) == ((HCI_CMD_LE_OPCODE_OGF << 8) | HCI_CMD_LE_SET_EVENT_MASK));
 STATIC_ASSERT(HCI_OPCODE_VALUE(HCI_OGF_VENDOR, 0) == (HCI_CMD_VENDOR_OPCODE_OGF << 8));
+STATIC_ASSERT(HCI_OPCODE_VALUE(HCI_OGF_VENDOR, HCI_CMD_VS_LE_RECEIVER_TEST_V3) == 0xFCA2);
+STATIC_ASSERT(HCI_OPCODE_VALUE(HCI_OGF_VENDOR, HCI_CMD_VS_LE_TRANSMITTER_TEST_V4) == 0xFCA1);
 #if (APP_LE_HDT_EN)
 STATIC_ASSERT(HCI_OPCODE_VALUE(HCI_OGF_HIGHER_DATA_THROUGHPUT, HCI_CMD_LE_SET_CIG_PARAMETERS_V3) == ((0xFB << 8) | HCI_CMD_LE_SET_CIG_PARAMETERS_V3));
 #endif
@@ -429,6 +433,19 @@ const hci_ocf_cmd_t app_hdt_ocf_table[] = {
 };
 #endif
 
+// OGF(0x3F): Vendor specific
+#if (APP_LE_PHY_TEST_EN)
+// Vendor specific DTM test commands for the private 4M/6M PHY:
+//   0xFCA2 - LE Receiver Test v3 (standard 0x204F, PHY field extended)
+//   0xFCA1 - LE Transmitter Test v4 (standard 0x207B, PHY field extended)
+const hci_ocf_cmd_t app_vendor_ocf_table[] = {
+    HCI_CMD_ENTRY(HCI_OGF_VENDOR, HCI_CMD_VS_LE_RECEIVER_TEST_V3,    hci_cmd_handle_le_vendor_receiver_test_v3,    "VS LE Receiver Test V3")
+    HCI_CMD_ENTRY(HCI_OGF_VENDOR, HCI_CMD_VS_LE_TRANSMITTER_TEST_V4, hci_cmd_handle_le_vendor_transmitter_test_v4, "VS LE Transmitter Test V4")
+};
+#else
+const hci_ocf_cmd_t app_vendor_ocf_table[1] = {0};
+#endif
+
 //////////////////////////////////////////////////////////////////////////////////
 //  OGF top-level table (level 1), owned by this application
 //////////////////////////////////////////////////////////////////////////////////
@@ -443,6 +460,7 @@ const hci_ogf_group_t app_ogf_table[] = {
 #if (APP_LE_HDT_EN)
     { HCI_OGF_HIGHER_DATA_THROUGHPUT, app_hdt_ocf_table,      sizeof(app_hdt_ocf_table) / sizeof(app_hdt_ocf_table[0]) },
 #endif
+    { HCI_OGF_VENDOR,               app_vendor_ocf_table,     sizeof(app_vendor_ocf_table) / sizeof(app_vendor_ocf_table[0]) },
 };
 
 #undef HCI_CMD_ENTRY
@@ -483,24 +501,6 @@ static void blc_hci_cmd_table_dispatch(u8 *p)
     const hci_ocf_cmd_t   *p_entry = NULL;
     u8 i;
 
-    //////////////////////////////////////////////////////////////////////////////////
-    //  OGF(0x3F) vendor specific commands are always delegated to the callback
-    //  registered by blc_hci_registerControllerVendorCmdProcess_Callback() first;
-    //  without the callback reply like an unknown command (legacy behavior)
-    //////////////////////////////////////////////////////////////////////////////////
-    if (ogf_field == HCI_OGF_VENDOR) {
-        if (blc_vendor_hci_cmd_handler) {
-            u8 para[0xFF] = {0};
-            u8 resultLen  = blc_vendor_hci_cmd_handler(p[3], p[2], p[1], p + 4, para);
-            u32 header    = HCI_FLAG_EVENT_BT_STD | para[0];
-            blc_hci_send_event(header, &para[1], resultLen);
-            return;
-        }
-
-        hci_cmd_reply_unknown_cmd(ocf, ogf);
-        return;
-    }
-
     // 1. search the OGF top-level table
     for (i = 0; i < (u8)(sizeof(app_ogf_table) / sizeof(app_ogf_table[0])); i++) {
         if (app_ogf_table[i].ogf == ogf_field) {
@@ -539,6 +539,14 @@ static void blc_hci_cmd_table_dispatch(u8 *p)
             my_dump_str_data(IUT_HCI_LOG_EN, "[HCI][CMD] Unprocessed Command", &ocf, 1);
             hci_cmd_reply_unknown_cmd(ocf, ogf);
         }
+    } else if (ogf_field == HCI_OGF_VENDOR && blc_vendor_hci_cmd_handler) {
+        // OGF(0x3F) vendor specific command not owned by the app vendor table:
+        // delegate to the callback registered by
+        // blc_hci_registerControllerVendorCmdProcess_Callback() (legacy behavior)
+        u8 para[0xFF] = {0};
+        u8 resultLen  = blc_vendor_hci_cmd_handler(p[3], p[2], p[1], p + 4, para);
+        u32 header    = HCI_FLAG_EVENT_BT_STD | para[0];
+        blc_hci_send_event(header, &para[1], resultLen);
     } else if (p_group) {
         // known OGF group, unknown OCF
         my_dump_str_data(IUT_HCI_LOG_EN, "[HCI][CMD] Unsupported Command", &ocf, 1);

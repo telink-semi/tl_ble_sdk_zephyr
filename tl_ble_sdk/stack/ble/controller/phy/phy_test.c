@@ -25,6 +25,7 @@
  *          file under Mutual Non-Disclosure Agreement. NO WARRANTY of ANY KIND is provided.
  *
  *******************************************************************************************************/
+#include "stack/ble/ble_common.h"
 #include "tl_common.h"
 #include "drivers.h"
 
@@ -55,6 +56,32 @@
 #define PKT_TYPE_HCI_0X00     5
 #define PKT_TYPE_HCI_0XF0     6
 #define PKT_TYPE_HCI_0XAA     7
+
+/**
+ * @brief   PHY field of the vendor specific test commands (HCI 0xFCA1 / 0xFCA2):
+ *          0x01 = 1M, 0x02 = 2M, 0x03 = coded S=8, 0x04 = coded S=2, 0x05 = private 4M, 0x06 = private 6M
+ */
+#define PHY_TEST_PHY_1M         0x01
+#define PHY_TEST_PHY_2M         0x02
+#define PHY_TEST_PHY_PRIVATE_4M 0x05
+#define PHY_TEST_PHY_PRIVATE_6M 0x06
+
+#define PHY_TEST_PRIVATE_MAX_PAYLOAD 63
+/**
+ * @brief   frame structure of the private 4M/6M PHY (Telink TPLL legacy packet format)
+ *
+ *          | preamble | access code | header | payload | CRC  |
+ *          | 4B / 6B  |     4B      |   1B   |   N B   |  2B  |
+ *
+ *          - preamble : 4 bytes for 4M, 6 bytes for 6M (set by rf_set_pri_4M_mode()/rf_set_pri_6M_mode())
+ *          - header   : 1 byte length field, 6 bits used, so payload <= 63 bytes
+ *          - CRC      : CRC-16, poly 0x1021, init 0xFFFF (rf_crc_config[1])
+ *          - byte time: 2 us (4M) / 4/3 us (6M)
+ *          For comparison, the BLE format is: 2 bytes header + payload + 3 bytes CRC
+ */
+#define PHY_TEST_PRI_AC_BYTES     4
+#define PHY_TEST_PRI_HEADER_BYTES 1
+#define PHY_TEST_PRI_CRC_BYTES    2
 
 
 #define TX_PKT_SHARE_SAVE_RAM 1
@@ -105,6 +132,16 @@ _attribute_ble_data_retention_ phy_data_t blt_phyTest;
 _attribute_ble_data_retention_ unsigned char rxpara_flag = 1;
 
 static rf_mode_e phy_test_mode = RF_MODE_BLE_1M;
+
+/**
+ * @brief   whether the RF mode is the private 4M/6M PHY
+ * @note    the private PHY uses the Telink private packet format:
+ *          1 byte length header + payload + 2 bytes CRC, instead of the BLE format (2 bytes header + payload + 3 bytes CRC)
+ */
+static inline bool blt_phyTest_isPrivatePhy(rf_mode_e rf_mode)
+{
+    return (rf_mode == RF_MODE_PRIVATE_4M) || (rf_mode == RF_MODE_PRIVATE_6M);
+}
 
 
 #if TX_PKT_SHARE_SAVE_RAM //save ramcode
@@ -216,6 +253,57 @@ unsigned int blt_getPktInterval(unsigned char payload_len, rf_mode_e mode)
         total_time = (80 + 256 + 16 + 24) + (16 + payload_len * 8 + 24 + 3) * byte_time; // preamble + access_code + coding indicator + TERM1 + header + payload + crc + TERM2
         return (((total_time + 249 + 624) / 625) * 625);
     }
+
+    else if (mode == RF_MODE_PRIVATE_4M)                                                 // private 4M
+    {
+        preamble_len = reg_rf_preamble_trail & 0x1f;
+        total_len    = preamble_len + 4 + 1 + payload_len + 2;                           // preamble + access_code + header + payload + crc
+        byte_time    = 2;                                                                //2us/byte
+        return (((byte_time * total_len + 249 + 624) / 625) * 625);
+    } else if (mode == RF_MODE_PRIVATE_6M)                                               // private 6M
+    {
+        preamble_len = reg_rf_preamble_trail & 0x1f;
+        total_len    = preamble_len + 4 + 1 + payload_len + 2;                           // preamble + access_code + header + payload + crc
+        total_time   = (total_len * 4 + 2) / 3;                                          //1.33us/byte
+        return (((total_time + 249 + 624) / 625) * 625);
+    }
+
+    return 0;
+}
+
+/**
+ * @brief   pure air time (us) of one test packet, without the 625 us slot rounding of blt_getPktInterval()
+ * @param[in]   payload_len - payload length in bytes
+ * @param[in]   mode        - RF mode, the preamble length is read from the register of the current mode
+ * @return  air time in us, 0 if the mode is not supported
+ * @note    blt_phyTest.interval (used by blt_phyTest_main_loop) is this air time rounded up to the next 625 us slot;
+ *          call this function after blt_InitPhyTestDriver() so the preamble length register matches "mode"
+ */
+unsigned int blt_phyTest_getAirTimeUs(unsigned char payload_len, rf_mode_e mode)
+{
+    unsigned int preamble_len = reg_rf_preamble_trail & 0x1f;
+    unsigned int total_len;
+
+    if (mode == RF_MODE_BLE_1M) {
+        total_len = preamble_len + 4 + 2 + payload_len + 3; // preamble + access_code + header + payload + crc
+        return total_len * 8;
+    } else if (mode == RF_MODE_BLE_2M) {
+        total_len = preamble_len + 4 + 2 + payload_len + 3;
+        return total_len * 4;
+    } else if (mode == RF_MODE_LR_S2_500K) {
+        return (80 + 256 + 16 + 24) + (16 + payload_len * 8 + 24 + 3) * 2;
+    } else if (mode == RF_MODE_LR_S8_125K) {
+        return (80 + 256 + 16 + 24) + (16 + payload_len * 8 + 24 + 3) * 8;
+    }
+
+    else if (mode == RF_MODE_PRIVATE_4M) {
+        total_len = preamble_len + PHY_TEST_PRI_AC_BYTES + PHY_TEST_PRI_HEADER_BYTES + payload_len + PHY_TEST_PRI_CRC_BYTES;
+        return total_len * 2; //2us/byte
+    } else if (mode == RF_MODE_PRIVATE_6M) {
+        total_len = preamble_len + PHY_TEST_PRI_AC_BYTES + PHY_TEST_PRI_HEADER_BYTES + payload_len + PHY_TEST_PRI_CRC_BYTES;
+        return (total_len * 4 + 2) / 3; //1.33us/byte
+    }
+
     return 0;
 }
 
@@ -379,6 +467,7 @@ ble_sts_t blt_phyTest_hci_setReceiverTest_V2(hci_le_receiverTestV2_cmdParam_t *p
     u8 phy_mode         = param->phys;
     u8 modulation_index = param->modulationIndex;
     rf_mode_init();
+    rf_modem_hp_path(1);
     if (!blc_ll_getPhyTestStart()) { //must set phy mode
         blc_phy_setPhyTestEnable(BLC_PHYTEST_ENABLE);
     }
@@ -416,6 +505,100 @@ ble_sts_t blt_phyTest_hci_setReceiverTest_V2(hci_le_receiverTestV2_cmdParam_t *p
     return BLE_SUCCESS;
 }
 
+/**
+ * @brief   HCI RF_Channel (0x00~0x4F) to frequency in MHz, Direct Test Mode: 2402 + N
+ */
+static u16 blt_phyTest_hciChnToFreqMHz(u8 hci_chn)
+{
+    return 2400 + hci_chn;
+}
+
+static u32 hs_valid_chn_table[3] = {
+    0x000007FF,   /* bits 0-31:  channels 0-10 valid */
+    0x1FFFFFFC,   /* bits 32-63: channels 34-60 valid (bits 2-28) */
+    0x00000000,   /* bits 64-95: channels 64-80 none valid */
+};
+
+inline u8 hs_chn_in_rxtxlf_table(u8 chn){
+    return (chn <= 80) ? ((hs_valid_chn_table[chn >> 5] >> (chn & 0x1F)) & 1) : 0;
+}
+
+/* valid_chn_table: bitmask for valid channels (0-80), each bit represents one channel */
+static u32 normal_valid_chn_table[3] = {
+    0x03800003,   /* bits 0-31:  channels 0, 1, 23, 24, 25 valid */
+    0x00038000,   /* bits 32-63: channels 47, 48, 49 valid (bits 15, 16, 17) */
+    0x00000380,   /* bits 64-95: channels 71, 72, 73 valid (bits 7, 8, 9) */
+};
+
+
+inline u8 normal_chn_in_rxtxlf_table(u8 chn){
+    return (chn <= 80) ? ((normal_valid_chn_table[chn >> 5] >> (chn & 0x1F)) & 1) : 0;
+}
+
+/**
+ * @brief   RX test on the private 4M/6M PHY: same flow as the V2 RX test
+ * @param[in]   freq_mhz - RF frequency in MHz, 2400~2480
+ * @param[in]   rf_mode  - RF_MODE_PRIVATE_4M / RF_MODE_PRIVATE_6M
+ * @return  BLE_SUCCESS / HCI_ERR_INVALID_HCI_CMD_PARAMS
+ * @note    the private PHY uses the Telink private packet format:
+ *          1 byte length header + payload + 2 bytes CRC, instead of the BLE format (2 bytes header + payload + 3 bytes CRC)
+ */
+ble_sts_t blt_phyTest_setPrivateReceiverTest(u16 freq_mhz, rf_mode_e rf_mode)
+{
+    if (freq_mhz < 2400 || freq_mhz > 2480) {
+        return HCI_ERR_INVALID_HCI_CMD_PARAMS;
+    }
+    rf_mode_init();
+    rf_modem_hp_path(1);
+    if (!blc_ll_getPhyTestStart()) { //must set phy mode
+        blc_phy_setPhyTestEnable(BLC_PHYTEST_ENABLE);
+    }
+
+    my_dump_str_data(PHY_DEBUG_FLAG, "phy_test rx private", 0, 0);
+
+    blt_phyTest.pkts = 0;
+    blt_InitPhyTestDriver(rf_mode);
+    if (blc_rf_pa_cb) {
+        blc_rf_pa_cb(PA_TYPE_RX_ON);
+    }
+    rf_set_tx_rx_off();
+    rf_set_tx_rx_off_auto_mode();
+    rf_set_chn((signed char)(freq_mhz - 2400));
+    reg_rf_ll_rx_fst_timeout = 0x0fffffff;
+    // rf_start_fsm(FSM_SRX, NULL, reg_system_tick + 50);
+    rf_start_srx(reg_system_tick);
+    /* same RX calibration as set_rf_rxCalibrationFunction(), the LDO rxtxlf bypass bands are given in MHz here */
+    delay_us(30);
+    if (rxpara_flag == 1) {
+        rf_set_rxpara();
+        rxpara_flag = 0;
+    }
+    if (hs_chn_in_rxtxlf_table((freq_mhz - 2400))) {
+        rf_ldot_ldo_rxtxlf_bypass_en();
+    } else {
+        rf_ldot_ldo_rxtxlf_bypass_dis();
+    }
+    rf_set_rx_settle_time(85);
+    rf_set_rx_maxlen(0xff); //max length is 255
+    blt_phyTest.cmd = PHY_CMD_RX;
+    return BLE_SUCCESS;
+}
+
+/**
+ * @brief   vendor specific HCI 0xFCA2 "LE Receiver Test v3": same parameters as the standard command (OCF 0x004F),
+ *          but the PHY field also selects 0x05 = private 4M / 0x06 = private 6M (coded S=8 / S=2 are not supported)
+ */
+ble_sts_t blt_phyTest_hci_setVendorReceiverTest_V3(hci_le_receiverTestV3_cmdParam_t *param)
+{
+    rf_mode_e rf_mode;
+
+    if(param->phy == PHY_TEST_PHY_PRIVATE_4M) rf_mode = RF_MODE_PRIVATE_4M;
+    else if(param->phy == PHY_TEST_PHY_PRIVATE_6M) rf_mode = RF_MODE_PRIVATE_6M;
+    else return HCI_ERR_INVALID_HCI_CMD_PARAMS;
+
+    return blt_phyTest_setPrivateReceiverTest(blt_phyTest_hciChnToFreqMHz(param->rxChn), rf_mode);
+}
+
 ble_sts_t blt_phyTest_hci_setTransmitterTest_V2(hci_le_transmitterTestV2_cmdParam_t *param)
 {
     unsigned int transLen;
@@ -429,6 +612,7 @@ ble_sts_t blt_phyTest_hci_setTransmitterTest_V2(hci_le_transmitterTestV2_cmdPara
 
     my_dump_str_data(PHY_DEBUG_FLAG, "phy_test tx v2", 0, 0);
     rf_mode_init();
+    rf_modem_hp_path(1);
     if (phy_mode == 0x01) {
         blt_InitPhyTestDriver(RF_MODE_BLE_1M);
         blt_phyTest.interval = blt_getPktInterval(length, RF_MODE_BLE_1M);
@@ -490,6 +674,88 @@ ble_sts_t blt_phyTest_hci_setTransmitterTest_V2(hci_le_transmitterTestV2_cmdPara
     blt_phyTest.tx_start = 1;
     blt_phyTest.cmd      = PHY_CMD_TX;
     return BLE_SUCCESS;
+}
+
+/**
+ * @brief   TX test on the private 4M/6M PHY: same flow as the V2 TX test, except for the packet format
+ * @param[in]   freq_mhz - RF frequency in MHz, 2400~2480
+ * @param[in]   length   - payload length, <= 63
+ * @param[in]   pkt_type - HCI Packet_Payload
+ * @param[in]   rf_mode  - RF_MODE_PRIVATE_4M / RF_MODE_PRIVATE_6M
+ * @return  BLE_SUCCESS / HCI_ERR_INVALID_HCI_CMD_PARAMS
+ * @note    private packet: [4] length header, [5..] payload, 2 bytes CRC
+ *          (BLE packet: [4] header 0, [5] header 1, [6..] payload, 3 bytes CRC)
+ *          the length header only has 6 bits: TPLL_MAX_LEGACY_VARIABLE_PAYLOAD_LENGTH = 63
+ */
+ble_sts_t blt_phyTest_setPrivateTransmitterTest(u16 freq_mhz, u8 length, u8 pkt_type, rf_mode_e rf_mode)
+{
+    unsigned int transLen;
+    if (freq_mhz < 2400 || freq_mhz > 2480 || length > PHY_TEST_PRIVATE_MAX_PAYLOAD) {
+        return HCI_ERR_INVALID_HCI_CMD_PARAMS;
+    }
+    if (!blc_ll_getPhyTestStart()) { //must set phy mode
+        blc_phy_setPhyTestEnable(BLC_PHYTEST_ENABLE);
+    }
+
+    my_dump_str_data(PHY_DEBUG_FLAG, "phy_test tx private", 0, 0);
+    rf_mode_init();
+    rf_modem_hp_path(1);
+    blt_InitPhyTestDriver(rf_mode);
+    blt_phyTest.interval = blt_getPktInterval(length, rf_mode);
+
+    pkt_phytest[4] = length;
+    if (pkt_type == PKT_TYPE_HCI_PRBS9) {
+        phyTest_PRBS9(pkt_phytest + 5, length);
+    } else if (pkt_type == PKT_TYPE_HCI_0X0F) {
+        memset(pkt_phytest + 5, 0x0f, length);
+    } else if (pkt_type == PKT_TYPE_HCI_0X55) {
+        memset(pkt_phytest + 5, 0x55, length);
+    } else if (pkt_type == PKT_TYPE_HCI_PRBS15) {
+        phyTest_PRBS15(pkt_phytest + 5, length);
+    } else if (pkt_type == PKT_TYPE_HCI_0XFF) {
+        memset(pkt_phytest + 5, 0xff, length);
+    } else if (pkt_type == PKT_TYPE_HCI_0X00) {
+        memset(pkt_phytest + 5, 0x00, length);
+    } else if (pkt_type == PKT_TYPE_HCI_0XF0) {
+        memset(pkt_phytest + 5, 0xf0, length);
+    } else if (pkt_type == PKT_TYPE_HCI_0XAA) {
+        memset(pkt_phytest + 5, 0xaa, length);
+    }
+    transLen       = rf_tx_packet_dma_len(length + 1);
+    pkt_phytest[3] = (transLen >> 24) & 0xff;
+    pkt_phytest[2] = (transLen >> 16) & 0xff;
+    pkt_phytest[1] = (transLen >> 8) & 0xff;
+    pkt_phytest[0] = transLen & 0xff;
+    pkt_length.len = length;
+    if (blc_rf_pa_cb) {
+        blc_rf_pa_cb(PA_TYPE_TX_ON);
+    }
+    rf_set_chn((signed char)(freq_mhz - 2400)); //rf_set_chn() sets 2400 + chn MHz
+    rf_clr_tx_rptr(0);
+    rf_set_tx_dma(0, 288);
+    blt_phyTest.pkts     = 0;
+    blt_phyTest.tx_start = 1;
+    blt_phyTest.cmd      = PHY_CMD_TX;
+    return BLE_SUCCESS;
+}
+
+/**
+ * @brief   vendor specific HCI 0xFCA1 "LE Transmitter Test v4": same parameters as the standard command (OCF 0x007B),
+ *          but the PHY field also selects 0x05 = private 4M / 0x06 = private 6M (coded S=8 / S=2 are not supported)
+ * @param[in]   cmd_len - parameter length of the HCI command, locates TX_Power_Level
+ * @return  BLE_SUCCESS / HCI_ERR_UNSUPPORTED_FEATURE_PARAM_VALUE / HCI_ERR_INVALID_HCI_CMD_PARAMS
+ * @note    CTE parameters are ignored
+ */
+ble_sts_t blt_phyTest_hci_setVendorTransmitterTest_V4(hci_le_transmitterTestV4_cmdParam_t *param, u8 cmd_len)
+{
+    rf_mode_e rf_mode;
+    ble_sts_t sts = BLE_SUCCESS;
+
+    if(param->phy == PHY_TEST_PHY_PRIVATE_4M) rf_mode = RF_MODE_PRIVATE_4M;
+    else if(param->phy == PHY_TEST_PHY_PRIVATE_6M) rf_mode = RF_MODE_PRIVATE_6M;
+    else return HCI_ERR_INVALID_HCI_CMD_PARAMS;
+
+    return blt_phyTest_setPrivateTransmitterTest(blt_phyTest_hciChnToFreqMHz(param->txChn), param->testDataLen, param->pktPayload, rf_mode);
 }
 
 ble_sts_t blt_phyTest_hci_setTransmitterTest_V4(hci_le_transmitterTestV4_cmdParam_t *param)
@@ -632,6 +898,7 @@ ble_sts_t blc_phy_setPhyTestEnable(u8 en)
         blc_ll_setPhyTestStart(en); //It must be placed before blt_InitPhyTestDriver
 
         rf_mode_init();
+        rf_modem_hp_path(1);
         blt_InitPhyTestDriver(RF_MODE_BLE_1M);
         rf_access_code_comm(0x29417671);
         rf_set_ble_crc_value(0x555555);
@@ -836,7 +1103,15 @@ _attribute_ble_ram_code_noinline_ int blt_phyTest_main_loop(void)
             my_dump_str_data(PHY_DEBUG_FLAG, "phy_rx", &blt_phyTest.pkts, 2);
             CLEAR_ALL_RFIRQ_STATUS;
             u8 *raw_pkt = (u8 *)phytest_rx_fifo;
-            if (rf_ble_packet_length_ok(raw_pkt) && rf_ble_packet_crc_ok(raw_pkt) && (REG_ADDR8(REG_BASEBAND_BASE_ADDR + 0x40) & 0xf0) == 0) {
+            bool pkt_ok;
+            /* private packet: [4] length, [5..] payload, 2 bytes CRC */
+            if (blt_phyTest_isPrivatePhy(phy_test_mode)) {
+                pkt_ok = rf_pri_tpll_packet_crc_ok(raw_pkt) && (!(reg_rf_dec_err & 0xf0));
+            } else
+            {
+                pkt_ok = rf_ble_packet_length_ok(raw_pkt) && rf_ble_packet_crc_ok(raw_pkt) && (REG_ADDR8(REG_BASEBAND_BASE_ADDR + 0x40) & 0xf0) == 0;
+            }
+            if (pkt_ok) {
                 blt_phyTest.pkts++;
             }
 
@@ -862,6 +1137,12 @@ _attribute_ble_ram_code_noinline_ int blt_phyTest_main_loop(void)
 
 void blt_InitPhyTestDriver(rf_mode_e rf_mode)
 {
+    if (blt_phyTest_isPrivatePhy(phy_test_mode) && !blt_phyTest_isPrivatePhy(rf_mode)) {
+    	rf_set_ble_1M_mode();
+        blt_ll_phy_param_reset();
+        rf_modem_rate_mode(RF_24M_MODEM_RATE);
+    }
+
     if (rf_mode == RF_MODE_BLE_1M) {
         if (phy_test_mode != RF_MODE_BLE_1M) {
             my_dump_str_data(PHY_DEBUG_FLAG, "phy_test 1M mode", 0, 0);
@@ -893,6 +1174,15 @@ void blt_InitPhyTestDriver(rf_mode_e rf_mode)
         }
     }
 #endif
+
+    else if (blt_phyTest_isPrivatePhy(rf_mode)) {
+        /* always re-configure: rf_mode_init() of the test commands resets the modem clock to 24M */
+        rf_modem_rate_mode(RF_48M_MODEM_RATE); //4M/6M require the 48M modem clock
+        rf_pri_switch_phy(rf_mode);
+
+        phy_test_mode = rf_mode;
+    }
+
 
     if (blc_ll_getPhyTestStart()) {
         rf_pn_disable();
