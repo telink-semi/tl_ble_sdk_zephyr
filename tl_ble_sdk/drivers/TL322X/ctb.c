@@ -1,7 +1,7 @@
 /********************************************************************************************************
  * @file    ctb.c
  *
- * @brief   This is the source file for tl322x CTB (Capacitive Touch Button) driver
+ * @brief   This is the source file for tl322x
  *
  * @author  Driver Group
  * @date    2026
@@ -336,10 +336,10 @@ void ctb_set_pin(gpio_pin_e pin)
  */
 void ctb_sensitivity_manual_config(unsigned int chn_mask, unsigned int sensitivity)
 {
-    unsigned int mask = chn_mask;
+    unsigned int mask = (CTB_CHANNEL_MASK & chn_mask);
     // Set threshold for all channels
     while (mask) {
-        unsigned char i = (unsigned char)CTB_BIT_POSITION(mask);
+        unsigned char i = (unsigned char)BIT_LOW_BIT(mask);
         ctb_threshold[i] = sensitivity;
         mask &= mask - 1;   // Clear the lowest set bit
     }
@@ -361,26 +361,26 @@ void ctb_init(unsigned int chn_mask)
     // Enable NVM register access
     reg_nvm_ctrl0 |= FLD_REG_EN_IO_NVM;
 
-    unsigned int mask = chn_mask;
+    unsigned int mask = (CTB_CHANNEL_MASK & chn_mask);
     // Configure input pins for all channels
     while (mask) {
-        unsigned char i = (unsigned char)CTB_BIT_POSITION(mask);
+        unsigned char i = (unsigned char)BIT_LOW_BIT(mask);
         ctb_set_pin(ctb_in_pins[i]);
         mask &= mask - 1;   // Clear the lowest set bit
     }
 
-    mask = chn_mask;
+    mask = (CTB_CHANNEL_MASK & chn_mask);
     // Calibrate all channels
     while (mask) {
-        unsigned char i = (unsigned char)CTB_BIT_POSITION(mask);
+        unsigned char i = (unsigned char)BIT_LOW_BIT(mask);
         ctb_calib(i);
         mask &= mask - 1;
     }
 
-    mask = chn_mask;
+    mask = (CTB_CHANNEL_MASK & chn_mask);
     // Enable all channels
     while (mask) {
-        unsigned char i = (unsigned char)CTB_BIT_POSITION(mask);
+        unsigned char i = (unsigned char)BIT_LOW_BIT(mask);
         ctb_enable(i);
         mask &= mask - 1;
     }
