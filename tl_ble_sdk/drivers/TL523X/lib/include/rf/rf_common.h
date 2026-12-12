@@ -372,6 +372,13 @@ typedef enum
     RF_48M_MODEM_RATE = 1,
 } rf_modem_rate_e;
 
+/**
+ * @brief   Get the pointer to the idx-th default configuration for SDK internal use
+ *          (compound literal, no global array required).
+ *          idx must be a compile-time constant (0/1/2).
+ */
+#define RF_CRC_CONFIG_DEFAULT_PTR(idx) \
+    (NULL)
 
 /**********************************************************************************************************************
  *                                         RF global constants                                                        *

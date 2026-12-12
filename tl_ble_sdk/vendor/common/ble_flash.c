@@ -499,8 +499,7 @@ _attribute_no_inline_ void blc_initMacAddress(int flash_addr, u8 *mac_public, u8
     if (flash_sector_mac_address == 0) {
         return;
     }
-
-
+#ifdef ENHANCED_RANDOM_STATIC_ADDRESS_SUPPORT_EN
     u8  mac_read[9] = {0};
 
 #if MCU_RUN_IN_NVM
@@ -604,4 +603,104 @@ _attribute_no_inline_ void blc_initMacAddress(int flash_addr, u8 *mac_public, u8
         }
 #endif
     }
+    #else
+    
+    int rand_mac_byte3_4_read_OK = 0;
+
+    u8  mac_read[8];
+
+#if MCU_RUN_IN_NVM
+    read_storage_to_ram(flash_addr, 8, mac_read);
+#else
+    flash_read_page(flash_addr, 8, mac_read);
+#endif
+
+    u8 value_rand[5];
+    generateRandomNum(5, value_rand);
+
+#if MCU_RUN_IN_NVM
+    u8 ff_six_byte[6] = {0};
+#else
+    u8 ff_six_byte[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+#endif
+    if (memcmp(mac_read, ff_six_byte, 6)) { //read MAC address on flash success
+        memcpy(mac_public, mac_read, 6);    //copy public address from flash
+
+        if (mac_read[6] != 0xFF && mac_read[7] != 0xFF) {
+            mac_random_static[3]     = mac_read[6];
+            mac_random_static[4]     = mac_read[7];
+            rand_mac_byte3_4_read_OK = 1;
+        }
+    } else {                                    //no MAC address on flash
+
+#if (BUILT_IN_MAC_ON_DEVICE)
+        if (get_device_mac_address(mac_read, 8)) //read device MAC address
+        {
+            memcpy(mac_public, mac_read, 6);    //copy public address from device
+
+            mac_random_static[3]     = mac_read[6];
+            mac_random_static[4]     = mac_read[7];
+            rand_mac_byte3_4_read_OK = 1;
+        } else
+#endif
+        {
+            mac_public[0] = value_rand[0];
+            mac_public[1] = value_rand[1];
+            mac_public[2] = value_rand[2];
+
+            /* company id */
+            mac_public[3] = U32_BYTE0(PDA_COMPANY_ID);
+            mac_public[4] = U32_BYTE1(PDA_COMPANY_ID);
+            mac_public[5] = U32_BYTE2(PDA_COMPANY_ID);
+
+#if MCU_RUN_IN_FLASH
+            if(flash_prot_op_cb){
+                flash_prot_op_cb(FLASH_OP_EVT_APP_WRITE_MAC_ADDR_BEGIN, flash_addr, flash_addr + 6);
+            }
+#endif
+
+#if MCU_RUN_IN_NVM
+            write_storage_from_ram(flash_addr, 6, (unsigned int*)mac_public); //store public address on flash for future use
+#else
+            flash_write_page(flash_addr, 6, mac_public); //store public address on flash for future use
+#endif
+
+#if MCU_RUN_IN_FLASH
+            if(flash_prot_op_cb){
+                flash_prot_op_cb(FLASH_OP_EVT_APP_WRITE_MAC_ADDR_END, flash_addr, flash_addr + 6);
+            }
+#endif
+        }
+    }
+
+
+    mac_random_static[0] = mac_public[0];
+    mac_random_static[1] = mac_public[1];
+    mac_random_static[2] = mac_public[2];
+    mac_random_static[5] = 0xC0; //for random static
+
+    if (!rand_mac_byte3_4_read_OK) {
+        mac_random_static[3] = value_rand[3];
+        mac_random_static[4] = value_rand[4];
+
+#if MCU_RUN_IN_FLASH
+        if(flash_prot_op_cb){
+            flash_prot_op_cb(FLASH_OP_EVT_APP_WRITE_MAC_ADDR_BEGIN, flash_addr + 6, flash_addr + 8);
+        }
+#endif
+
+#if MCU_RUN_IN_NVM
+        write_storage_from_ram(flash_addr + 6, 2, (unsigned int*)(mac_random_static + 3)); //store random address on flash for future use
+#else
+        flash_write_page(flash_addr + 6, 2, (u8 *)(mac_random_static + 3)); //store random address on flash for future use
+#endif
+        
+#if MCU_RUN_IN_FLASH
+        if(flash_prot_op_cb){
+            flash_prot_op_cb(FLASH_OP_EVT_APP_WRITE_MAC_ADDR_END, flash_addr + 6, flash_addr + 8);
+        }
+#endif
+    }
+
+    #endif
 }

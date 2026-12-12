@@ -61,7 +61,7 @@
 #define SRAM_384K      0 //256K SRAM, all-Retention
 #define SRAM_256K      1 //384K SRAM, all-Retention
 
-#if (__PROJECT_SNIF_SUB_NODE__) || (__PROJECT_SNIF_FOB_NODE__)
+#if defined(__PROJECT_SNIF_SUB_NODE__) || defined(__PROJECT_SNIF_FOB_NODE__)
     #define SRAM_SIZE  SRAM_256K
 #else
     #define SRAM_SIZE  SRAM_384K
@@ -74,12 +74,12 @@
         .equ __N22_IRAM_SIZE,    4 //128KB
         .equ __N22_DRAM_SIZE,    1 //32KB
     #else
-        #if (__PROJECT_SNIF_SUB_NODE__ == 1)
+        #if defined(__PROJECT_SNIF_SUB_NODE__) && (__PROJECT_SNIF_SUB_NODE__ == 1)
             .equ __D25F_IRAM_SIZE,   6 //192KB
             .equ __D25F_DRAM_SIZE,   2 //64KB
             .equ __N22_IRAM_SIZE,    0
             .equ __N22_DRAM_SIZE,    0
-        #elif (__PROJECT_SNIF_FOB_NODE__ == 1)
+        #elif defined(__PROJECT_SNIF_FOB_NODE__) && (__PROJECT_SNIF_FOB_NODE__ == 1)
             .equ __D25F_IRAM_SIZE,   4 //128KB
             .equ __D25F_DRAM_SIZE,   4 //128KB
             .equ __N22_IRAM_SIZE,    0
@@ -107,7 +107,7 @@
         .equ __D25F_DRAM_SIZE,   2 //64KB
         .equ __N22_IRAM_SIZE,    5 //160KB
         .equ __N22_DRAM_SIZE,    2 //64KB
-    #elif __PROJECT_SNIF_MAIN_NODE__ || defined(__CHANNEL_SOUNDING_EN__)
+    #elif defined(__PROJECT_SNIF_MAIN_NODE__) || defined(__CHANNEL_SOUNDING_EN__)
         .equ __D25F_IRAM_SIZE,   7 //224KB
         .equ __D25F_DRAM_SIZE,   5 //160KB
         .equ __N22_IRAM_SIZE,    0

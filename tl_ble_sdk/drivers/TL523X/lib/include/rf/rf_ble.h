@@ -94,7 +94,7 @@ static _always_inline void rf_set_ble_crc_adv(void)
  * @param[in]   chn_num  - Bluetooth channel set according to Bluetooth protocol standard.
  * @return      none.
  */
-_attribute_ram_code_sec_noinline_ __attribute__((optimize("-fno-tree-switch-conversion"))) void rf_set_ble_chn(signed char chn_num);
+_attribute_ram_code_sec_noinline_ void rf_set_ble_chn(signed char chn_num);
 
 /**
   * @brief      This function serves to start Rx of auto mode. In this mode,

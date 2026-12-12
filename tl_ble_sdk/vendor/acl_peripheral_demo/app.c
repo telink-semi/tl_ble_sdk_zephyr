@@ -746,7 +746,14 @@ _attribute_no_inline_ void user_init_normal(void)
         /* user can enable OTA flow log in BLE stack */
         //blc_debug_addStackLog(STK_LOG_OTA_FLOW);
     #endif
-
+    // check current firmware size against the max size allowed by OTA
+    extern u32 BIN_SIZE;    // linker symbol: firmware size in bytes
+    u32 bin_size = (u32)&BIN_SIZE;
+    extern unsigned int  ota_firmware_max_size ;
+    if (bin_size > ota_firmware_max_size) {
+        u32 overflow = bin_size - ota_firmware_max_size;
+        tlkapi_printf(APP_LOG_EN, "[APP][INI] Ota Server size ERROR: bin=%u, max=%u, overflow=%u\n",bin_size, ota_firmware_max_size, overflow);
+    }
     blc_ota_initOtaServer_module();
     blc_ota_setOtaProcessTimeout(30);
 #endif

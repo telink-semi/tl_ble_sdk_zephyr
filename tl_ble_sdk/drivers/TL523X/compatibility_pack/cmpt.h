@@ -98,13 +98,6 @@
 #define gpio_set_input_en(pin, value) gpio_set_input(pin, value)
 
 
-/**
- * @brief     This function set a pin's pull-up/down resistor.
- * @param[in] pin - the pin needs to set its pull-up/down resistor.
- * @param[in] up_down_res - the type of the pull-up/down resistor.
- * @return    none.
- */
-#define gpio_setup_up_down_resistor(gpio, up_down)  gpio_set_up_down_res(gpio, up_down)
 /**********************************************************************************************************************
  *                                     stimer  compatibility                                                          *
  *********************************************************************************************************************/
@@ -115,19 +108,6 @@
  * @author    BLE group .
  */
 #define clock_time stimer_get_tick
-
-
-
-/**********************************************************************************************************************
- *                                     analog  compatibility                                                          *
- *********************************************************************************************************************/
-#define analog_write                analog_write_reg8
-#define analog_read                 analog_read_reg8
-
-
-//need clean
-#define rf_reset_register_value()
-#define rf_emi_tx_single_tone(a, b)
 
 
 #endif

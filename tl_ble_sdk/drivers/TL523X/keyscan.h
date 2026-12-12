@@ -280,4 +280,13 @@ void keyscan_init(ks_debounce_period_e debounce_period, unsigned char enter_idle
  */
 void keyscan_init_clk_24m(ks_baud_rate_e baud_rate, ks_clk_src_e clk_src, unsigned char enter_idle_period_num);
 
+/**
+ * @brief      This function serves to configure a DMA channel to receive keyscan data.
+ * @param[in]  chn          - dma channel.
+ * @param[in]  data_buffer  - the SRAM buffer address used to store keyscan data.
+ * @param[in]  size_byte    - buffer size, unit: byte, must be a multiple of 16.
+ * @return     none
+ */
+void keyscan_dma_config(dma_chn_e chn, unsigned int *data_buffer, unsigned int size_byte);
+
 #endif /* KEYSCAN_H_ */

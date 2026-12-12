@@ -265,3 +265,21 @@ void keyscan_init_clk_24m(ks_baud_rate_e baud_rate, ks_clk_src_e clk_src, unsign
 
 }
 
+/**
+ * @brief      This function serves to configure a DMA channel to receive keyscan data.
+ * @param[in]  chn          - dma channel.
+ * @param[in]  data_buffer  - the SRAM buffer address used to store keyscan data.
+ * @param[in]  size_byte    - buffer size, unit: byte, must be a multiple of 16.
+ * @return     none
+ */
+void keyscan_dma_config(dma_chn_e chn, unsigned int *data_buffer, unsigned int size_byte)
+{
+    dma_chn_dis(chn);
+    dma_sel_req_func(chn, DMA_REQ_KEYSCAN_RX);                /* DMA_CHx_SEL = 0xa */
+    dma_set_buff_addr(chn, (unsigned int)data_buffer);        /* DMAxAL/AH/AHH = sram_addr */
+    reg_dma_size(chn) = size_byte >> 4;                       /* DMAxSIZE */
+    reg_dma_mode(chn) = FLD_DMA_WR_MEM | FLD_DMA_PINGPONG_EN | FLD_DMA_AUTO_MODE; /* DMAxMODE = 0xb */
+
+    dma_chn_en(chn);
+}
+
